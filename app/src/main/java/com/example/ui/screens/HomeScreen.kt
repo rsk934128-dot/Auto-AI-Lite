@@ -22,12 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ai.AiLanguage
+import com.example.remote.RemoteConnectionState
 import com.example.ui.components.RainbowOrbCard
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.EmeraldDeep
@@ -65,8 +72,15 @@ fun HomeScreen(
     hasOverlayPermission: Boolean,
     hasMicPermission: Boolean,
     hasNotificationPermission: Boolean,
+    isWebControlEnabled: Boolean,
+    webPairingCode: String,
+    webConnectionState: RemoteConnectionState,
+    lastRemoteCommand: String?,
     onLanguageChange: (AiLanguage) -> Unit,
     onTapStartStop: () -> Unit,
+    onToggleWebControl: (Boolean) -> Unit,
+    onCopyPairingCode: (String) -> Unit,
+    onRegeneratePairingCode: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onRequestMicPermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
@@ -286,6 +300,20 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // Web Remote Control Card (Vercel Dashboard Pairing)
+            WebRemoteControlCard(
+                language = language,
+                isEnabled = isWebControlEnabled,
+                pairingCode = webPairingCode,
+                connectionState = webConnectionState,
+                lastCommand = lastRemoteCommand,
+                onToggleEnabled = onToggleWebControl,
+                onCopyCode = onCopyPairingCode,
+                onRegenerateCode = onRegeneratePairingCode
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             // Educational & Risk Notice
             Row(
                 modifier = Modifier
@@ -418,3 +446,165 @@ private fun QuickFeatureCard(
         }
     }
 }
+
+@Composable
+private fun WebRemoteControlCard(
+    language: AiLanguage,
+    isEnabled: Boolean,
+    pairingCode: String,
+    connectionState: RemoteConnectionState,
+    lastCommand: String?,
+    onToggleEnabled: (Boolean) -> Unit,
+    onCopyCode: (String) -> Unit,
+    onRegenerateCode: () -> Unit
+) {
+    val statusColor = when (connectionState) {
+        RemoteConnectionState.CONNECTED -> EmeraldGlow
+        RemoteConnectionState.CONNECTING, RemoteConnectionState.RECONNECTING -> NeonAmber
+        RemoteConnectionState.DISABLED -> TextSecondary
+    }
+    val statusLabel = if (language == AiLanguage.BENGALI) {
+        when (connectionState) {
+            RemoteConnectionState.CONNECTED -> "ওয়েব কন্ট্রোল লাইভ"
+            RemoteConnectionState.CONNECTING -> "সংযুক্ত হচ্ছে..."
+            RemoteConnectionState.RECONNECTING -> "পুনঃসংযোগ হচ্ছে..."
+            RemoteConnectionState.DISABLED -> "বন্ধ আছে"
+        }
+    } else {
+        when (connectionState) {
+            RemoteConnectionState.CONNECTED -> "Web Control Live"
+            RemoteConnectionState.CONNECTING -> "Connecting..."
+            RemoteConnectionState.RECONNECTING -> "Reconnecting..."
+            RemoteConnectionState.DISABLED -> "Disabled"
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ObsidianCard.copy(alpha = 0.94f))
+            .border(1.dp, CyberCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CyberCyan.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = null,
+                        tint = CyberCyan,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = if (language == AiLanguage.BENGALI) "ওয়েবসাইট রিমোট কন্ট্রোল" else "Web Remote Control",
+                        fontFamily = NotoSansBengaliFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = statusLabel,
+                        fontFamily = NotoSansBengaliFontFamily,
+                        fontSize = 11.sp,
+                        color = statusColor
+                    )
+                }
+            }
+
+            Switch(
+                checked = isEnabled,
+                onCheckedChange = onToggleEnabled,
+                modifier = Modifier.testTag("web_control_switch"),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ObsidianVoid,
+                    checkedTrackColor = CyberCyan,
+                    uncheckedThumbColor = TextSecondary,
+                    uncheckedTrackColor = ObsidianVoid
+                )
+            )
+        }
+
+        if (isEnabled && pairingCode.isNotBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ObsidianVoid.copy(alpha = 0.78f))
+                    .border(1.dp, OutlineSubtle, RoundedCornerShape(12.dp))
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (language == AiLanguage.BENGALI) "ওয়েব পেয়ারিং কোড (E2EE)" else "Web Pairing Code (E2EE)",
+                        fontFamily = NotoSansBengaliFontFamily,
+                        fontSize = 10.sp,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = pairingCode,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = CyberCyan
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onCopyCode(pairingCode) },
+                        modifier = Modifier.testTag("copy_pairing_code_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy pairing code",
+                            tint = EmeraldGlow,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onRegenerateCode,
+                        modifier = Modifier.testTag("regen_pairing_code_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Generate new pairing code",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!lastCommand.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = lastCommand,
+                fontFamily = NotoSansBengaliFontFamily,
+                fontSize = 11.sp,
+                color = EmeraldGlow
+            )
+        }
+    }
+}
+

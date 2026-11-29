@@ -39,8 +39,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -111,6 +113,11 @@ fun AutoAiApp(
     val isChatGenerating by viewModel.isChatGenerating.collectAsStateWithLifecycle()
     val chatError by viewModel.chatError.collectAsStateWithLifecycle()
     val pickedBitmap by viewModel.pickedBitmap.collectAsStateWithLifecycle()
+    val isWebControlEnabled by viewModel.isWebControlEnabled.collectAsStateWithLifecycle()
+    val webPairingCode by viewModel.webPairingCode.collectAsStateWithLifecycle()
+    val webConnectionState by viewModel.webConnectionState.collectAsStateWithLifecycle()
+    val lastRemoteCommand by viewModel.lastRemoteCommand.collectAsStateWithLifecycle()
+    val clipboardManager = LocalClipboardManager.current
 
     var permissionRefreshKey by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner) {
@@ -359,8 +366,31 @@ fun AutoAiApp(
                     hasOverlayPermission = hasOverlayPermission,
                     hasMicPermission = hasMicPermission,
                     hasNotificationPermission = hasNotificationPermission,
+                    isWebControlEnabled = isWebControlEnabled,
+                    webPairingCode = webPairingCode,
+                    webConnectionState = webConnectionState,
+                    lastRemoteCommand = lastRemoteCommand,
                     onLanguageChange = viewModel::setLanguage,
                     onTapStartStop = startOrStopFloatingAi,
+                    onToggleWebControl = viewModel::setWebControlEnabled,
+                    onCopyPairingCode = { code ->
+                        clipboardManager.setText(AnnotatedString(code))
+                        Toast.makeText(
+                            context,
+                            if (language == AiLanguage.BENGALI) "পেয়ারিং কোড কপি হয়েছে: $code"
+                            else "Pairing code copied: $code",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    onRegeneratePairingCode = {
+                        viewModel.regenerateWebPairingCode()
+                        Toast.makeText(
+                            context,
+                            if (language == AiLanguage.BENGALI) "নতুন পেয়ারিং কোড তৈরি হয়েছে"
+                            else "Generated new pairing code",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
                     onRequestOverlayPermission = openOverlaySettings,
                     onRequestMicPermission = {
                         micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)

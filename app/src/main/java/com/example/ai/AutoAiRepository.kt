@@ -3,6 +3,7 @@ package com.example.ai
 import android.graphics.Bitmap
 import android.util.Log
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
@@ -106,6 +107,11 @@ class AutoAiRepository {
         userPrompt: String,
         language: AiLanguage
     ): ChartAnalysisResult {
+        if (!isFirebaseReady()) {
+            Log.w(TAG, "FirebaseApp not initialized; using hybrid online+local vision engine directly")
+            return runHybridVisionFallback(bitmap, userPrompt, language)
+        }
+
         val scaledBitmap = scaleBitmapForAi(bitmap)
         val langInstruction = when (language) {
             AiLanguage.BENGALI -> "Respond with all human-readable fields (candlePattern, spokenSummary, keyPoints, riskNote) in clear, natural Bengali (বাংলা)."
@@ -173,13 +179,7 @@ class AutoAiRepository {
         } catch (e: Exception) {
             if (isFallbackEligible(e)) {
                 Log.w(TAG, "Firebase AI unavailable (${e.message}), using hybrid local+online vision fallback")
-                val baseResult = LocalChartVisionEngine.analyze(bitmap, userPrompt, language)
-                val spotNote = OnlineBrainEngine.fetchLivePairSpotNote(baseResult.subjectName, language)
-                return if (spotNote != null) {
-                    baseResult.copy(keyPoints = baseResult.keyPoints + spotNote)
-                } else {
-                    baseResult
-                }
+                return runHybridVisionFallback(bitmap, userPrompt, language)
             }
             Log.e(TAG, "analyzeScreenBitmap failed", e)
             throw e
@@ -192,6 +192,23 @@ class AutoAiRepository {
         attachedBitmap: Bitmap?,
         language: AiLanguage
     ): Flow<String> = flow {
+        if (!isFirebaseReady()) {
+            Log.w(TAG, "FirebaseApp not initialized; streaming via Hybrid Online+Local Brain directly")
+            val fallbackReply = LocalAiAssistantEngine.generateReply(
+                userMessage = userMessage,
+                attachedBitmap = attachedBitmap,
+                language = language,
+                enableOnlineBrain = true
+            )
+            val tokens = fallbackReply.split(" ")
+            tokens.forEachIndexed { index, word ->
+                val chunk = if (index == tokens.lastIndex) word else "$word "
+                emit(chunk)
+                delay(16L)
+            }
+            return@flow
+        }
+
         val langHint = when (language) {
             AiLanguage.BENGALI -> "[Reply naturally in Bengali (বাংলা) suitable for spoken voice playback.]\n"
             AiLanguage.ENGLISH -> "[Reply naturally in English suitable for spoken voice playback.]\n"
@@ -278,6 +295,27 @@ class AutoAiRepository {
         return pairs
     }
 
+    private fun isFirebaseReady(): Boolean = try {
+        FirebaseApp.getInstance()
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private suspend fun runHybridVisionFallback(
+        bitmap: Bitmap,
+        userPrompt: String,
+        language: AiLanguage
+    ): ChartAnalysisResult {
+        val baseResult = LocalChartVisionEngine.analyze(bitmap, userPrompt, language)
+        val spotNote = OnlineBrainEngine.fetchLivePairSpotNote(baseResult.subjectName, language)
+        return if (spotNote != null) {
+            baseResult.copy(keyPoints = baseResult.keyPoints + spotNote)
+        } else {
+            baseResult
+        }
+    }
+
     private fun isFreeTierOrBillingError(e: Throwable): Boolean {
         val msg = e.message.orEmpty().lowercase()
         return msg.contains("free tier is not available") ||
@@ -286,12 +324,10 @@ class AutoAiRepository {
     }
 
     private fun isFallbackEligible(e: Throwable): Boolean {
-        if (isFreeTierOrBillingError(e)) return true
-        val msg = e.message.orEmpty().lowercase()
-        return msg.contains("unable to resolve host") ||
-            msg.contains("network") ||
-            msg.contains("failed to connect") ||
-            msg.contains("quota")
+        if (e is CancellationException) return false
+        // Any cloud initialization, App Check, billing, quota, server, or network failure
+        // should fall back cleanly to our zero-billing Online + On-Device Hybrid Brain.
+        return true
     }
 
     private fun scaleBitmapForAi(source: Bitmap): Bitmap {

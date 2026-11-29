@@ -38,6 +38,7 @@ import com.example.ai.AnalysisUiState
 import com.example.ai.AutoAiRepository
 import com.example.ai.ChartAnalysisResult
 import com.example.ai.ChatMessage
+import com.example.remote.WebRemoteBridge
 import com.example.voice.AudioRecorder
 import com.example.voice.VoiceEngine
 import kotlinx.coroutines.CancellationException
@@ -110,6 +111,20 @@ class FloatingAiService : Service() {
         voiceEngine = VoiceEngine(this)
         audioRecorder = AudioRecorder(this)
         createNotificationChannel()
+        WebRemoteBridge.ensureStarted(this)
+        serviceScope.launch {
+            ServiceStateBus.remoteCommands.collect { cmd ->
+                when (cmd) {
+                    is RemoteServiceCommand.ScanScreen -> triggerScreenScan(cmd.prompt)
+                    is RemoteServiceCommand.SetAiActive -> {
+                        ServiceStateBus.setAiActive(cmd.active)
+                        orbView?.setMode(
+                            if (cmd.active) FloatingOrbView.OrbMode.ON else FloatingOrbView.OrbMode.OFF
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

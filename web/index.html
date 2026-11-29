@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#040A0D" />
+  <title>Auto AI Lite — Web Remote Command Center</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="orb-mini" id="headerOrb">
+          <div class="orb-inner">AI</div>
+        </div>
+        <div>
+          <h1>AUTO AI LITE</h1>
+          <p class="subtitle" data-i18n="brandSubtitle">ওয়েবসাইট থেকে লাইভ অ্যান্ড্রয়েড অ্যাপ কন্ট্রোল করুন</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill" id="connectionBadge">
+          <span class="dot"></span>
+          <span id="connectionLabel">সংযুক্ত নয়</span>
+        </div>
+
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="bn">বাংলা</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Pairing Bar -->
+    <section class="card pairing-card">
+      <div class="pairing-left">
+        <h2 data-i18n="pairTitle">অ্যান্ড্রয়েড অ্যাপ পেয়ার করুন (End-to-End Encrypted)</h2>
+        <p class="muted" data-i18n="pairHint">
+          আপনার ফোনের Auto AI Lite অ্যাপের হোম স্ক্রিন থেকে "ওয়েব পেয়ারিং কোড" কপি করে এখানে বসান।
+        </p>
+      </div>
+      <form id="pairForm" class="pairing-form">
+        <input
+          id="pairingInput"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="AUTO-XXXX-XXXX-XXXX"
+          aria-label="Pairing Code"
+        />
+        <button type="submit" class="btn btn-primary" id="connectBtn" data-i18n="connectBtn">সংযুক্ত করুন</button>
+        <button type="button" class="btn btn-ghost hidden" id="disconnectBtn" data-i18n="disconnectBtn">বিচ্ছিন্ন</button>
+      </form>
+      <div id="noticeBanner" class="notice-banner hidden"></div>
+    </section>
+
+    <!-- Main Dashboard Grid -->
+    <main class="grid">
+      <!-- Left Column: Telemetry & Remote Controls -->
+      <div class="col">
+        <section class="card">
+          <div class="card-head">
+            <h3 data-i18n="telemetryTitle">ফোনের লাইভ অবস্থা</h3>
+            <button type="button" class="btn btn-sm btn-ghost" id="syncBtn" data-i18n="syncBtn">রিফ্রেশ</button>
+          </div>
+
+          <div class="telemetry-grid">
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="deviceLabel">ডিভাইস</span>
+              <strong class="stat-val mono" id="statDevice">—</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="orbLabel">ফ্লোটিং অর্ভ</span>
+              <strong class="stat-val" id="statOrb">OFF</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="aiLabel">AI ইঞ্জিন</span>
+              <strong class="stat-val" id="statAi">STANDBY</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="projLabel">স্ক্রিন ক্যাপচার</span>
+              <strong class="stat-val" id="statProjection">OFF</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="langLabel">অ্যাপের ভাষা</span>
+              <strong class="stat-val" id="statLang">BN</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="ttsLabel">অটো ভয়েস</span>
+              <strong class="stat-val" id="statAutoSpeak">ON</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="batteryLabel">ব্যাটারি</span>
+              <strong class="stat-val mono emerald-text" id="statBattery">—</strong>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label" data-i18n="cpuLabel">সিপিইউ লোড</span>
+              <strong class="stat-val mono" id="statCpu" style="color: var(--cyan)">—</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3 data-i18n="chartTitle">রিয়েল-টাইম ব্যাটারি ও সিপিইউ গ্রাফ</h3>
+              <p class="muted small" data-i18n="chartSubtitle">Recharts লাইভ টেলিমেট্রি (প্রতি ৪ সেকেন্ডে আপডেট)</p>
+            </div>
+            <div class="telemetry-pills">
+              <span class="chip chip-bull" id="chartBatteryPill">BAT —</span>
+              <span class="chip chip-cyan" id="chartCpuPill">CPU —</span>
+              <span class="chip hidden" id="chartTempPill">—°C</span>
+            </div>
+          </div>
+          <div id="telemetryChartRoot" class="chart-mount"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h3 data-i18n="controlsTitle">রিমোট কন্ট্রোল প্যানেল</h3>
+            <span class="chip chip-cyan" data-i18n="zeroBillTag">ফ্রি হাইব্রিড</span>
+          </div>
+
+          <div class="control-grid">
+            <button type="button" class="btn btn-emerald" id="btnStartOrb" data-i18n="startOrb">ফ্লোটিং অর্ভ চালু করুন</button>
+            <button type="button" class="btn btn-danger" id="btnStopOrb" data-i18n="stopOrb">অর্ভ বন্ধ করুন</button>
+            <button type="button" class="btn btn-cyan" id="btnResumeAi" data-i18n="resumeAi">AI চালু (ON)</button>
+            <button type="button" class="btn btn-ghost" id="btnPauseAi" data-i18n="pauseAi">AI বিরতি (OFF)</button>
+            <button type="button" class="btn btn-ghost" id="btnLangBn">ভাষা: বাংলা</button>
+            <button type="button" class="btn btn-ghost" id="btnLangEn">Language: EN</button>
+            <button type="button" class="btn btn-ghost" id="btnToggleSpeak" data-i18n="toggleSpeak">অটো-ভয়েস টগল</button>
+            <button type="button" class="btn btn-ghost" id="btnOpenApp" data-i18n="openApp">ফোনে অ্যাপ খুলুন</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <label class="field-label" for="scanPromptInput" data-i18n="scanLabel">ফোনের স্ক্রিন রিমোট স্ক্যান করুন (AI ভিশন)</label>
+          <div class="inline-form">
+            <input
+              id="scanPromptInput"
+              type="text"
+              placeholder="চার্টে বায়ার/সেলার শক্তি ও ট্রেন্ড বলো..."
+            />
+            <button type="button" class="btn btn-primary" id="btnScanScreen" data-i18n="scanBtn">স্ক্রিন স্ক্যান</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <label class="field-label" for="speakInput" data-i18n="speakLabel">ফোনের স্পিকারে ভয়েস মেসেজ পাঠান (TTS)</label>
+          <div class="inline-form">
+            <input
+              id="speakInput"
+              type="text"
+              placeholder="ফোনে কী বলতে চান লিখুন..."
+            />
+            <button type="button" class="btn btn-cyan" id="btnSpeakText" data-i18n="speakBtn">বলুন</button>
+          </div>
+        </section>
+
+        <!-- Latest Screen / Chart Analysis Card -->
+        <section class="card">
+          <div class="card-head">
+            <h3 data-i18n="analysisTitle">ফোনের সর্বশেষ স্ক্রিন / চার্ট বিশ্লেষণ</h3>
+            <span class="chip" id="analysisTrendChip">IDLE</span>
+          </div>
+
+          <div id="analysisEmpty" class="empty-box" data-i18n="analysisEmpty">
+            ফোনে বা এখান থেকে "স্ক্রিন স্ক্যান" চালালে ক্যান্ডেলস্টিক, বায়ার/সেলার শক্তি ও এআই সারসংক্ষেপ এখানে লাইভ দেখাবে।
+          </div>
+
+          <div id="analysisContent" class="hidden">
+            <div class="analysis-subject" id="analysisSubject">—</div>
+            <div class="meter-labels">
+              <span class="emerald-text" id="buyerLabel">Buyers 50%</span>
+              <span class="danger-text" id="sellerLabel">Sellers 50%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="buyerBar" style="width: 50%"></div>
+            </div>
+            <p class="analysis-summary" id="analysisSummary"></p>
+            <ul class="analysis-points" id="analysisPoints"></ul>
+            <p class="analysis-risk" id="analysisRisk"></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Live AI Chat & Voice Command Console -->
+      <div class="col">
+        <section class="card chat-card">
+          <div class="card-head">
+            <div>
+              <h3 data-i18n="chatTitle">ওয়েব থেকে AI অ্যাসিস্ট্যান্ট চ্যাট</h3>
+              <p class="muted small" data-i18n="chatSub">
+                এখান থেকে পাঠানো প্রশ্ন সরাসরি আপনার ফোনের অনলাইন+লোকাল হাইব্রিড ব্রেইনে রান হবে এবং উত্তর এখানেও আসবে।
+              </p>
+            </div>
+          </div>
+
+          <div class="quick-prompts">
+            <button type="button" class="prompt-chip" data-prompt="হ্যালো কেমন আছো">হ্যালো কেমন আছো?</button>
+            <button type="button" class="prompt-chip" data-prompt="আজকের ডলার রেট কত?">আজকের ডলার রেট</button>
+            <button type="button" class="prompt-chip" data-prompt="বিটকয়েন দাম কত?">বিটকয়েন দাম</button>
+            <button type="button" class="prompt-chip" data-prompt="ঢাকার আবহাওয়া কেমন?">ঢাকার আবহাওয়া</button>
+            <button type="button" class="prompt-chip" data-prompt="ক্যান্ডেলস্টিক কিভাবে বুঝবো?">ক্যান্ডেলস্টিক গাইড</button>
+          </div>
+
+          <div id="chatLog" class="chat-log">
+            <div class="chat-empty" data-i18n="chatEmpty">
+              প্রথমে পেয়ারিং কোড দিয়ে ফোন সংযুক্ত করুন, তারপর যেকোনো প্রশ্ন পাঠান।
+            </div>
+          </div>
+
+          <form id="chatForm" class="chat-input-row">
+            <input
+              id="chatInput"
+              type="text"
+              placeholder="ফোনের AI-কে প্রশ্ন করুন..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary" id="btnSendChat" data-i18n="sendBtn">পাঠান</button>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span data-i18n="footerNote">Auto AI Lite • End-to-End Encrypted (AES-256-GCM) Web Bridge • Vercel Ready</span>
+    </footer>
+  </div>
+
+  <script type="module" src="/telemetry-chart.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

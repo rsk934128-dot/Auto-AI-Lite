@@ -15,6 +15,8 @@ import com.example.ai.AnalysisUiState
 import com.example.ai.AutoAiRepository
 import com.example.ai.ChatMessage
 import com.example.overlay.ServiceStateBus
+import com.example.remote.RemoteConnectionState
+import com.example.remote.WebRemoteBridge
 import com.example.voice.AudioRecorder
 import com.example.voice.VoiceEngine
 import kotlinx.coroutines.CancellationException
@@ -70,8 +72,12 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
     private val _isTranscribing = MutableStateFlow(false)
     val isTranscribing: StateFlow<Boolean> = _isTranscribing.asStateFlow()
 
-    private val _autoSpeakReplies = MutableStateFlow(true)
-    val autoSpeakReplies: StateFlow<Boolean> = _autoSpeakReplies.asStateFlow()
+    val autoSpeakReplies: StateFlow<Boolean> = ServiceStateBus.autoSpeakReplies
+
+    val isWebControlEnabled: StateFlow<Boolean> = WebRemoteBridge.isEnabled
+    val webPairingCode: StateFlow<String> = WebRemoteBridge.pairingCode
+    val webConnectionState: StateFlow<RemoteConnectionState> = WebRemoteBridge.connectionState
+    val lastRemoteCommand: StateFlow<String?> = WebRemoteBridge.lastCommandLabel
 
     private val _isChatGenerating = MutableStateFlow(false)
     val isChatGenerating: StateFlow<Boolean> = _isChatGenerating.asStateFlow()
@@ -86,6 +92,7 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
     private var chatJob: Job? = null
 
     init {
+        WebRemoteBridge.ensureStarted(application)
         viewModelScope.launch {
             try {
                 val prefs = getApplication<Application>().settingsDataStore.data.first()
@@ -114,10 +121,19 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleAutoSpeak() {
-        _autoSpeakReplies.value = !_autoSpeakReplies.value
-        if (!_autoSpeakReplies.value) {
+        val next = !ServiceStateBus.autoSpeakReplies.value
+        ServiceStateBus.setAutoSpeakReplies(next)
+        if (!next) {
             voiceEngine.stopSpeaking()
         }
+    }
+
+    fun setWebControlEnabled(enabled: Boolean) {
+        WebRemoteBridge.setEnabled(enabled)
+    }
+
+    fun regenerateWebPairingCode() {
+        WebRemoteBridge.regeneratePairingCode()
     }
 
     fun setPickedBitmap(bitmap: Bitmap?) {
@@ -163,7 +179,7 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
                 val result = repository.analyzeScreenBitmap(bitmap, customPrompt, lang)
                 progressJob.cancel()
                 ServiceStateBus.setAnalysisState(AnalysisUiState.Success(result, bitmap))
-                if (_autoSpeakReplies.value) {
+                if (ServiceStateBus.autoSpeakReplies.value) {
                     voiceEngine.speak("${result.spokenSummary} ${result.riskNote}", lang)
                 }
             } catch (e: TimeoutCancellationException) {
@@ -222,7 +238,7 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
                     ServiceStateBus.updateLastModelMessage(replyId, accumulated.toString())
                 }
                 val finalReply = accumulated.toString().trim()
-                if (finalReply.isNotEmpty() && _autoSpeakReplies.value) {
+                if (finalReply.isNotEmpty() && ServiceStateBus.autoSpeakReplies.value) {
                     voiceEngine.speak(finalReply, lang)
                 }
             } catch (e: CancellationException) {

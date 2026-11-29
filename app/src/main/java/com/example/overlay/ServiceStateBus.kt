@@ -4,10 +4,18 @@ import android.graphics.Bitmap
 import com.example.ai.AiLanguage
 import com.example.ai.AnalysisUiState
 import com.example.ai.ChatMessage
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+
+sealed interface RemoteServiceCommand {
+    data class ScanScreen(val prompt: String = "") : RemoteServiceCommand
+    data class SetAiActive(val active: Boolean) : RemoteServiceCommand
+}
 
 object ServiceStateBus {
     private val _isOverlayRunning = MutableStateFlow(false)
@@ -22,6 +30,9 @@ object ServiceStateBus {
     private val _language = MutableStateFlow(AiLanguage.BENGALI)
     val language: StateFlow<AiLanguage> = _language.asStateFlow()
 
+    private val _autoSpeakReplies = MutableStateFlow(true)
+    val autoSpeakReplies: StateFlow<Boolean> = _autoSpeakReplies.asStateFlow()
+
     private val _analysisState = MutableStateFlow<AnalysisUiState>(AnalysisUiState.Idle)
     val analysisState: StateFlow<AnalysisUiState> = _analysisState.asStateFlow()
 
@@ -30,6 +41,9 @@ object ServiceStateBus {
 
     private val _lastCapturedBitmap = MutableStateFlow<Bitmap?>(null)
     val lastCapturedBitmap: StateFlow<Bitmap?> = _lastCapturedBitmap.asStateFlow()
+
+    private val _remoteCommands = MutableSharedFlow<RemoteServiceCommand>(extraBufferCapacity = 16)
+    val remoteCommands: SharedFlow<RemoteServiceCommand> = _remoteCommands.asSharedFlow()
 
     fun setOverlayRunning(running: Boolean) {
         _isOverlayRunning.value = running
@@ -45,6 +59,10 @@ object ServiceStateBus {
 
     fun setLanguage(lang: AiLanguage) {
         _language.value = lang
+    }
+
+    fun setAutoSpeakReplies(enabled: Boolean) {
+        _autoSpeakReplies.value = enabled
     }
 
     fun setAnalysisState(state: AnalysisUiState) {
@@ -74,5 +92,9 @@ object ServiceStateBus {
 
     fun clearMessages() {
         _messages.value = emptyList()
+    }
+
+    fun dispatchRemoteServiceCommand(command: RemoteServiceCommand) {
+        _remoteCommands.tryEmit(command)
     }
 }

@@ -70,7 +70,7 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: gradle :app:testDebugUnitTest --tests com.example.LocalAiEngineTest --no-daemon
+        run: gradle :app:testDebugUnitTest --tests com.example.LocalAiEngineTest --tests com.example.WebRemoteCryptoTest --no-daemon
 
       - name: Determine release signing & tag
         id: meta

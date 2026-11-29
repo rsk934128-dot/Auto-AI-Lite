@@ -1,0 +1,16 @@
+{
+  "name": "Auto AI Lite — Web Command Center",
+  "short_name": "Auto AI Lite",
+  "description": "End-to-end encrypted remote control dashboard for Auto AI Lite Android app.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040A0D",
+  "theme_color": "#00E676",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

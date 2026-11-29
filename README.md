@@ -97,6 +97,12 @@ gradle :app:testDebugUnitTest --tests com.example.LocalAiEngineTest
 - `main` / `master` ব্রাঞ্চে কোড পুশ করলে, `v*` ট্যাগ (যেমন `v1.0.0`) দিলে, অথবা GitHub **Actions → Build & Release Android APK → Run workflow** চালালে স্বয়ংক্রিয়ভাবে ইউনিট টেস্ট রান করে **APK** তৈরি হয় এবং **GitHub Releases** পেজে ডাউনলোডের জন্য পাবলিশ হয়।
 - **নিজস্ব প্রোডাকশন সাইনিং কী (ঐচ্ছিক)**: GitHub Repository **Settings → Secrets and variables → Actions**-এ `RELEASE_KEYSTORE_BASE64`, `STORE_PASSWORD` এবং `KEY_PASSWORD` যোগ করলে স্বয়ংক্রিয়ভাবে সাইন করা `release.apk` তৈরি হবে; আর তা না থাকলে সাথে সাথে ইনস্টলযোগ্য সাইন করা ডিফল্ট APK রিলিজ হবে।
 
+### 🌐 Vercel ওয়েব রিমোট কন্ট্রোল সেন্টার (`web/` + `vercel.json`)
+
+প্রজেক্টের `web/` ফোল্ডারে একটি **End-to-End Encrypted (AES-256-GCM)** ওয়েব কন্ট্রোল ড্যাশবোর্ড যুক্ত করা আছে যা **Vercel**-এ সরাসরি হোস্ট করা যায়:
+- **Vercel ডিপ্লয়মেন্ট**: GitHub রিপোজিটরিটি Vercel-এ ইম্পোর্ট করলেই `vercel.json` স্বয়ংক্রিয়ভাবে `web/` ডিরেক্টরি লাইভ করে দেবে (কোনো বাড়তি বিল্ড কমান্ড লাগবে না)।
+- **পেয়ারিং ও কন্ট্রোল**: Android অ্যাপের হোম স্ক্রিন থেকে **ওয়েব পেয়ারিং কোড (`AUTO-XXXX-XXXX-XXXX`)** কপি করে ওয়েবসাইটে বসালেই ফ্লোটিং অর্ভ চালু/বন্ধ, রিমোট স্ক্রিন স্ক্যান, ফোনে ভয়েস TTS, ভাষা পরিবর্তন এবং লাইভ AI চ্যাট কন্ট্রোল করা যাবে।
+
 ---
 
 <div align="center">
