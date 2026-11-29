@@ -1,0 +1,6 @@
+{
+  "name": "Auto AI Lite",
+  "description": "Smart floating voice and screen-aware AI assistant with live chart and screen analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

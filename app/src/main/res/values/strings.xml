@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Auto AI Lite</string>
+    <string name="brand_header">AUTO AI LITE</string>
+    <string name="brand_subtitle">Smart Voice &amp; Screen AI</string>
+    <string name="card_title">AUTO AI</string>
+    <string name="card_subtitle_bn">হ্যান্ডস-ফ্রি ভয়েস ও স্ক্রিন এআই</string>
+    <string name="card_subtitle_en">Hands-Free Voice &amp; Screen AI</string>
+    <string name="tap_to_start">TAP TO START</string>
+    <string name="tap_to_stop">ACTIVE • TAP TO STOP</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_analyzer">Analyzer</string>
+    <string name="nav_assistant">Voice AI</string>
+    <string name="notification_channel_name">Auto AI Overlay</string>
+    <string name="notification_channel_desc">Floating AI orb and screen analysis service</string>
+    <string name="notification_title">Auto AI Lite Active</string>
+    <string name="notification_text">Tap the floating orb to scan screen or speak</string>
+    <string name="cd_ai_orb">Auto AI glowing orb</string>
+    <string name="cd_mic_button">Speak to Auto AI</string>
+    <string name="cd_scan_button">Scan chart or screen with AI</string>
+    <string name="cd_pick_image">Pick screenshot from gallery</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_speak_response">Read response aloud</string>
+</resources>
