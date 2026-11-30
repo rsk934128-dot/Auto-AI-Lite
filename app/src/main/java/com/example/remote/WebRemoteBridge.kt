@@ -132,7 +132,9 @@ object WebRemoteBridge {
                 ServiceStateBus.language,
                 ServiceStateBus.autoSpeakReplies,
                 ServiceStateBus.analysisState,
-                ServiceStateBus.messages
+                ServiceStateBus.messages,
+                ServiceStateBus.autoExecutePaperTrades,
+                ServiceStateBus.paperOrders
             ) { values ->
                 values.size
             }
@@ -498,6 +500,67 @@ object WebRemoteBridge {
                 _lastCommandLabel.value = notice
                 publishStatusNow(notice = notice)
             }
+
+            "SET_AUTO_TRADE" -> {
+                val enabled = payload.optBoolean("enabled", true)
+                ServiceStateBus.setAutoExecutePaperTrades(enabled)
+                val notice = if (lang == AiLanguage.BENGALI) {
+                    if (enabled) "ওয়েব থেকে অটো পেপার বাই/সেল চালু হয়েছে।" else "ওয়েব থেকে অটো পেপার বাই/সেল বন্ধ হয়েছে।"
+                } else {
+                    if (enabled) "Auto paper BUY/SELL enabled from web." else "Auto paper BUY/SELL paused from web."
+                }
+                _lastCommandLabel.value = notice
+                publishStatusNow(notice = notice)
+            }
+
+            "EXECUTE_PAPER_TRADE" -> {
+                val side = payload.optString("side", "BUY").uppercase()
+                val pair = payload.optString("pair", "").ifBlank {
+                    (ServiceStateBus.analysisState.value as? AnalysisUiState.Success)
+                        ?.result?.subjectName ?: "USD/BRL"
+                }
+                val confidence = payload.optInt(
+                    "confidencePercent",
+                    (ServiceStateBus.analysisState.value as? AnalysisUiState.Success)
+                        ?.result?.signalConfidencePercent ?: 68
+                )
+                val order = ServiceStateBus.executePaperTrade(
+                    pair = pair,
+                    side = side,
+                    confidencePercent = confidence,
+                    source = "WEB_MANUAL"
+                )
+                val notice = if (order != null) {
+                    val spoken = if (lang == AiLanguage.BENGALI) {
+                        "ওয়েব থেকে $pair পেপার $side ১০০ ডলার অর্ডার সম্পন্ন হয়েছে।"
+                    } else {
+                        "Web Paper $side of 100 dollars executed on $pair."
+                    }
+                    if (ServiceStateBus.autoSpeakReplies.value) {
+                        voiceEngine?.speak(spoken, lang)
+                    }
+                    spoken
+                } else {
+                    if (lang == AiLanguage.BENGALI) {
+                        "ভার্চুয়াল ব্যালেন্স পর্যাপ্ত নয় অথবা ভুল অর্ডার।"
+                    } else {
+                        "Insufficient virtual balance or invalid trade side."
+                    }
+                }
+                _lastCommandLabel.value = notice
+                publishStatusNow(notice = notice)
+            }
+
+            "RESET_PAPER_ACCOUNT" -> {
+                ServiceStateBus.resetPaperAccount()
+                val notice = if (lang == AiLanguage.BENGALI) {
+                    "ওয়েব থেকে পেপার ব্যালেন্স $10,000 রিসেট হয়েছে।"
+                } else {
+                    "Paper trading account reset to $10,000 from web."
+                }
+                _lastCommandLabel.value = notice
+                publishStatusNow(notice = notice)
+            }
         }
     }
 
@@ -554,6 +617,8 @@ object WebRemoteBridge {
                 put("status", "SUCCESS")
                 put("subjectName", analysis.result.subjectName)
                 put("trendDirection", analysis.result.trendDirection)
+                put("tradeSignal", analysis.result.tradeSignal)
+                put("signalConfidencePercent", analysis.result.signalConfidencePercent)
                 put("buyerStrengthPercent", analysis.result.buyerStrengthPercent)
                 put("sellerStrengthPercent", analysis.result.sellerStrengthPercent)
                 put("candlePattern", analysis.result.candlePattern)
@@ -573,6 +638,26 @@ object WebRemoteBridge {
             AnalysisUiState.Idle -> JSONObject().apply {
                 put("status", "IDLE")
             }
+        }
+
+        val ordersJson = JSONArray()
+        ServiceStateBus.paperOrders.value.take(10).forEach { order ->
+            ordersJson.put(
+                JSONObject().apply {
+                    put("id", order.id)
+                    put("pair", order.pair)
+                    put("side", order.side)
+                    put("amountUsd", order.amountUsd)
+                    put("confidencePercent", order.confidencePercent)
+                    put("source", order.source)
+                    put("ts", order.timestampMillis)
+                }
+            )
+        }
+        val paperTradingObj = JSONObject().apply {
+            put("autoExecute", ServiceStateBus.autoExecutePaperTrades.value)
+            put("balanceUsd", ServiceStateBus.paperBalanceUsd.value)
+            put("orders", ordersJson)
         }
 
         val recentMsgs = JSONArray()
@@ -608,6 +693,7 @@ object WebRemoteBridge {
             put("language", ServiceStateBus.language.value.code)
             put("autoSpeakReplies", ServiceStateBus.autoSpeakReplies.value)
             put("analysis", analysisObj)
+            put("paperTrading", paperTradingObj)
             put("messages", recentMsgs)
             if (telemetryObj != null) {
                 put("telemetry", telemetryObj)

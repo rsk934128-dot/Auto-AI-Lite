@@ -178,7 +178,10 @@
           </div>
 
           <div id="analysisContent" class="hidden">
-            <div class="analysis-subject" id="analysisSubject">—</div>
+            <div class="analysis-top-row">
+              <div class="analysis-subject" id="analysisSubject">—</div>
+              <span class="chip chip-cyan" id="analysisSignalChip">WAIT • 50%</span>
+            </div>
             <div class="meter-labels">
               <span class="emerald-text" id="buyerLabel">Buyers 50%</span>
               <span class="danger-text" id="sellerLabel">Sellers 50%</span>
@@ -186,9 +189,41 @@
             <div class="meter-track">
               <div class="meter-fill" id="buyerBar" style="width: 50%"></div>
             </div>
+            <div class="trade-action-row">
+              <button type="button" class="btn btn-buy" id="btnPaperBuy" data-i18n="paperBuyBtn">পেপার BUY ($100)</button>
+              <button type="button" class="btn btn-sell" id="btnPaperSell" data-i18n="paperSellBtn">পেপার SELL ($100)</button>
+            </div>
             <p class="analysis-summary" id="analysisSummary"></p>
             <ul class="analysis-points" id="analysisPoints"></ul>
             <p class="analysis-risk" id="analysisRisk"></p>
+          </div>
+        </section>
+
+        <!-- Paper Auto-Trading & Order Log Card -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3 data-i18n="paperTitle">পেপার অটো বাই/সেল ট্রেডিং</h3>
+              <p class="muted small" data-i18n="paperSubtitle">স্ক্রিন স্ক্যান সিগন্যাল অনুযায়ী অটো ভার্চুয়াল অর্ডার ($100)</p>
+            </div>
+            <span class="chip chip-bull" id="paperAutoChip">AUTO ON</span>
+          </div>
+
+          <div class="paper-balance-row">
+            <div>
+              <span class="stat-label" data-i18n="paperBalanceLabel">ভার্চুয়াল ব্যালেন্স</span>
+              <div class="paper-balance-val mono" id="paperBalance">$10,000.00</div>
+            </div>
+            <div class="paper-btn-group">
+              <button type="button" class="btn btn-sm btn-emerald" id="btnToggleAutoTrade" data-i18n="toggleAutoTrade">অটো টগল</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btnResetPaper" data-i18n="resetPaper">রিসেট</button>
+            </div>
+          </div>
+
+          <div id="paperOrdersList" class="orders-list">
+            <div class="empty-box small" id="paperOrdersEmpty" data-i18n="paperOrdersEmpty">
+              এখনো কোনো পেপার BUY বা SELL অর্ডার হয়নি।
+            </div>
           </div>
         </section>
       </div>

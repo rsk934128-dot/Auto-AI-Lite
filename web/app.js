@@ -37,6 +37,14 @@
       speakBtn: "বলুন",
       analysisTitle: "ফোনের সর্বশেষ স্ক্রিন / চার্ট বিশ্লেষণ",
       analysisEmpty: "ফোনে বা এখান থেকে 'স্ক্রিন স্ক্যান' চালালে ক্যান্ডেলস্টিক, বায়ার/সেলার শক্তি ও এআই সারসংক্ষেপ এখানে লাইভ দেখাবে।",
+      paperBuyBtn: "পেপার BUY ($100)",
+      paperSellBtn: "পেপার SELL ($100)",
+      paperTitle: "পেপার অটো বাই/সেল ট্রেডিং",
+      paperSubtitle: "স্ক্রিন স্ক্যান সিগন্যাল অনুযায়ী অটো ভার্চুয়াল অর্ডার ($100)",
+      paperBalanceLabel: "ভার্চুয়াল ব্যালেন্স",
+      toggleAutoTrade: "অটো টগল",
+      resetPaper: "রিসেট",
+      paperOrdersEmpty: "এখনো কোনো পেপার BUY বা SELL অর্ডার হয়নি।",
       chatTitle: "ওয়েব থেকে AI অ্যাসিস্ট্যান্ট চ্যাট",
       chatSub: "এখান থেকে পাঠানো প্রশ্ন সরাসরি আপনার ফোনের অনলাইন+লোকাল হাইব্রিড ব্রেইনে রান হবে এবং উত্তর এখানেও আসবে।",
       chatEmpty: "প্রথমে পেয়ারিং কোড দিয়ে ফোন সংযুক্ত করুন, তারপর যেকোনো প্রশ্ন পাঠান।",
@@ -80,6 +88,14 @@
       speakBtn: "Speak",
       analysisTitle: "Latest Phone Screen / Chart Analysis",
       analysisEmpty: "Run 'Scan Screen' from here or the phone to inspect live candlestick momentum and AI insights.",
+      paperBuyBtn: "Paper BUY ($100)",
+      paperSellBtn: "Paper SELL ($100)",
+      paperTitle: "Paper Auto Buy / Sell Trading",
+      paperSubtitle: "Auto virtual orders ($100) triggered on screen scan signals",
+      paperBalanceLabel: "Virtual Balance",
+      toggleAutoTrade: "Toggle Auto",
+      resetPaper: "Reset",
+      paperOrdersEmpty: "No paper BUY or SELL orders executed yet.",
       chatTitle: "Remote AI Assistant Chat",
       chatSub: "Prompts sent here execute on your phone's Online+Local Hybrid Brain and stream back live.",
       chatEmpty: "Connect with your phone's pairing code first, then send any question.",
@@ -134,15 +150,23 @@
     speakInput: document.getElementById("speakInput"),
     btnSpeakText: document.getElementById("btnSpeakText"),
     analysisTrendChip: document.getElementById("analysisTrendChip"),
+    analysisSignalChip: document.getElementById("analysisSignalChip"),
     analysisEmpty: document.getElementById("analysisEmpty"),
     analysisContent: document.getElementById("analysisContent"),
     analysisSubject: document.getElementById("analysisSubject"),
     buyerLabel: document.getElementById("buyerLabel"),
     sellerLabel: document.getElementById("sellerLabel"),
     buyerBar: document.getElementById("buyerBar"),
+    btnPaperBuy: document.getElementById("btnPaperBuy"),
+    btnPaperSell: document.getElementById("btnPaperSell"),
     analysisSummary: document.getElementById("analysisSummary"),
     analysisPoints: document.getElementById("analysisPoints"),
     analysisRisk: document.getElementById("analysisRisk"),
+    paperAutoChip: document.getElementById("paperAutoChip"),
+    paperBalance: document.getElementById("paperBalance"),
+    btnToggleAutoTrade: document.getElementById("btnToggleAutoTrade"),
+    btnResetPaper: document.getElementById("btnResetPaper"),
+    paperOrdersList: document.getElementById("paperOrdersList"),
     chatLog: document.getElementById("chatLog"),
     chatForm: document.getElementById("chatForm"),
     chatInput: document.getElementById("chatInput")
@@ -405,6 +429,7 @@
     }
 
     renderAnalysis(data.analysis);
+    renderPaperTrading(data.paperTrading);
     renderMessages(data.messages || []);
   }
 
@@ -443,6 +468,12 @@
     els.analysisTrendChip.className =
       trend === "BULLISH" ? "chip chip-bull" : trend === "BEARISH" ? "chip chip-bear" : "chip chip-cyan";
 
+    const signal = (analysis.tradeSignal || "WAIT").toUpperCase();
+    const confidence = Number(analysis.signalConfidencePercent ?? 50);
+    els.analysisSignalChip.textContent = `${signal} • ${confidence}%`;
+    els.analysisSignalChip.className =
+      signal === "BUY" ? "chip chip-bull" : signal === "SELL" ? "chip chip-bear" : "chip chip-cyan";
+
     const buyer = Number(analysis.buyerStrengthPercent ?? 50);
     const seller = Number(analysis.sellerStrengthPercent ?? 100 - buyer);
 
@@ -459,6 +490,68 @@
       els.analysisPoints.appendChild(li);
     });
     els.analysisRisk.textContent = analysis.riskNote || "";
+  }
+
+  function renderPaperTrading(paper) {
+    if (!paper) return;
+    const dict = I18N[uiLang] || I18N.bn;
+    const autoOn = Boolean(paper.autoExecute);
+    els.paperAutoChip.textContent = autoOn ? "AUTO ON" : "AUTO OFF";
+    els.paperAutoChip.className = autoOn ? "chip chip-bull" : "chip";
+
+    const balance = Number(paper.balanceUsd ?? 10000);
+    els.paperBalance.textContent = `$${balance.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
+
+    const orders = Array.isArray(paper.orders) ? paper.orders : [];
+    els.paperOrdersList.innerHTML = "";
+    if (!orders.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-box small";
+      empty.textContent = dict.paperOrdersEmpty;
+      els.paperOrdersList.appendChild(empty);
+      return;
+    }
+
+    orders.forEach((order) => {
+      const row = document.createElement("div");
+      row.className = "order-row";
+
+      const left = document.createElement("div");
+      left.className = "order-left";
+
+      const badge = document.createElement("span");
+      const isBuy = (order.side || "").toUpperCase() === "BUY";
+      badge.className = `chip ${isBuy ? "chip-bull" : "chip-bear"}`;
+      badge.textContent = order.side || "BUY";
+
+      const meta = document.createElement("div");
+      meta.className = "order-meta";
+
+      const pair = document.createElement("span");
+      pair.className = "order-pair";
+      pair.textContent = order.pair || "MARKET";
+
+      const sub = document.createElement("span");
+      sub.className = "order-sub";
+      const timeStr = order.ts ? new Date(order.ts).toLocaleTimeString() : "";
+      sub.textContent = `${order.source || "AUTO"} • ${order.confidencePercent || 0}%${timeStr ? ` • ${timeStr}` : ""}`;
+
+      meta.appendChild(pair);
+      meta.appendChild(sub);
+      left.appendChild(badge);
+      left.appendChild(meta);
+
+      const amt = document.createElement("span");
+      amt.className = "order-amt";
+      amt.textContent = `$${Number(order.amountUsd || 100).toFixed(0)}`;
+
+      row.appendChild(left);
+      row.appendChild(amt);
+      els.paperOrdersList.appendChild(row);
+    });
   }
 
   function renderMessages(msgs) {
@@ -517,6 +610,25 @@
     const prompt = els.scanPromptInput.value.trim();
     sendCommand("SCAN_SCREEN", { prompt });
   });
+
+  function sendManualPaperOrder(side) {
+    const analysis = lastPhoneSnapshot && lastPhoneSnapshot.analysis;
+    const pair = (analysis && analysis.subjectName) || "USD/BRL";
+    const confidencePercent = (analysis && analysis.signalConfidencePercent) || 68;
+    sendCommand("EXECUTE_PAPER_TRADE", { side, pair, confidencePercent });
+  }
+
+  els.btnPaperBuy.addEventListener("click", () => sendManualPaperOrder("BUY"));
+  els.btnPaperSell.addEventListener("click", () => sendManualPaperOrder("SELL"));
+
+  els.btnToggleAutoTrade.addEventListener("click", () => {
+    const current = lastPhoneSnapshot && lastPhoneSnapshot.paperTrading
+      ? Boolean(lastPhoneSnapshot.paperTrading.autoExecute)
+      : true;
+    sendCommand("SET_AUTO_TRADE", { enabled: !current });
+  });
+
+  els.btnResetPaper.addEventListener("click", () => sendCommand("RESET_PAPER_ACCOUNT"));
 
   els.btnSpeakText.addEventListener("click", () => {
     const text = els.speakInput.value.trim();

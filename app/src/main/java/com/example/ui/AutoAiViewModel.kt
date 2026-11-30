@@ -14,6 +14,7 @@ import com.example.ai.AiLanguage
 import com.example.ai.AnalysisUiState
 import com.example.ai.AutoAiRepository
 import com.example.ai.ChatMessage
+import com.example.ai.PaperTradeOrder
 import com.example.overlay.ServiceStateBus
 import com.example.remote.RemoteConnectionState
 import com.example.remote.WebRemoteBridge
@@ -49,6 +50,9 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
     val hasScreenProjection: StateFlow<Boolean> = ServiceStateBus.hasScreenProjection
     val analysisState: StateFlow<AnalysisUiState> = ServiceStateBus.analysisState
     val messages: StateFlow<List<ChatMessage>> = ServiceStateBus.messages
+    val autoExecutePaperTrades: StateFlow<Boolean> = ServiceStateBus.autoExecutePaperTrades
+    val paperBalanceUsd: StateFlow<Double> = ServiceStateBus.paperBalanceUsd
+    val paperOrders: StateFlow<List<PaperTradeOrder>> = ServiceStateBus.paperOrders
 
     val isRecording: StateFlow<Boolean> = combine(
         audioRecorder.isRecording,
@@ -136,6 +140,32 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
         WebRemoteBridge.regeneratePairingCode()
     }
 
+    fun toggleAutoExecutePaperTrades(enabled: Boolean) {
+        ServiceStateBus.setAutoExecutePaperTrades(enabled)
+    }
+
+    fun executeManualPaperTrade(pair: String, side: String, confidencePercent: Int) {
+        val lang = language.value
+        val order = ServiceStateBus.executePaperTrade(
+            pair = pair,
+            side = side,
+            confidencePercent = confidencePercent,
+            source = "SCANNER_MANUAL"
+        )
+        if (order != null && ServiceStateBus.autoSpeakReplies.value) {
+            val msg = if (lang == AiLanguage.BENGALI) {
+                "${order.pair} পেপার ${order.side} ১০০ ডলার অর্ডার সম্পন্ন হয়েছে।"
+            } else {
+                "Paper ${order.side} of 100 dollars executed on ${order.pair}."
+            }
+            voiceEngine.speak(msg, lang)
+        }
+    }
+
+    fun resetPaperAccount() {
+        ServiceStateBus.resetPaperAccount()
+    }
+
     fun setPickedBitmap(bitmap: Bitmap?) {
         _pickedBitmap.value = bitmap
     }
@@ -178,9 +208,22 @@ class AutoAiViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = repository.analyzeScreenBitmap(bitmap, customPrompt, lang)
                 progressJob.cancel()
-                ServiceStateBus.setAnalysisState(AnalysisUiState.Success(result, bitmap))
+                val executedOrder = ServiceStateBus.recordAnalysisAndAutoTrade(
+                    result = result,
+                    bitmap = bitmap,
+                    source = "SCANNER_TAB"
+                )
+                val orderNote = if (executedOrder != null) {
+                    if (lang == AiLanguage.BENGALI) {
+                        " অটো পেপার ${executedOrder.side} ১০০ ডলার সম্পন্ন হয়েছে।"
+                    } else {
+                        " Auto Paper ${executedOrder.side} 100 dollars executed."
+                    }
+                } else {
+                    ""
+                }
                 if (ServiceStateBus.autoSpeakReplies.value) {
-                    voiceEngine.speak("${result.spokenSummary} ${result.riskNote}", lang)
+                    voiceEngine.speak("${result.spokenSummary}$orderNote ${result.riskNote}", lang)
                 }
             } catch (e: TimeoutCancellationException) {
                 progressJob.cancel()

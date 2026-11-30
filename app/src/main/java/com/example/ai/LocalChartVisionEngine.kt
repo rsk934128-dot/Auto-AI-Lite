@@ -175,6 +175,18 @@ object LocalChartVisionEngine {
             else -> "NEUTRAL"
         }
 
+        val tradeSignal = when {
+            trendDirection == "BULLISH" && (buyerPct >= 56 || recentGreenStreak >= 2) -> "BUY"
+            trendDirection == "BEARISH" && (sellerPct >= 56 || recentRedStreak >= 2) -> "SELL"
+            else -> "WAIT"
+        }
+
+        val signalConfidencePercent = when (tradeSignal) {
+            "BUY" -> (buyerPct + recentGreenStreak * 4).coerceIn(55, 92)
+            "SELL" -> (sellerPct + recentRedStreak * 4).coerceIn(55, 92)
+            else -> (100 - abs(buyerPct - sellerPct) * 2).coerceIn(35, 65)
+        }
+
         // Find strongest horizontal support/resistance row zone
         val peakRow = rowActivity.indices.maxByOrNull { rowActivity[it] } ?: 10
         val zonePercentFromBottom = (100 - ((peakRow.toFloat() / rowActivity.size) * 100f).roundToInt())
@@ -197,6 +209,8 @@ object LocalChartVisionEngine {
             language = language,
             subject = subject,
             trendDirection = trendDirection,
+            tradeSignal = tradeSignal,
+            signalConfidencePercent = signalConfidencePercent,
             buyerPct = buyerPct,
             sellerPct = sellerPct,
             yDelta = yDelta,
@@ -206,12 +220,14 @@ object LocalChartVisionEngine {
 
         val keyPoints = if (language == AiLanguage.BENGALI) {
             listOf(
+                "এআই সিগন্যাল: $tradeSignal ($signalConfidencePercent% কনফিডেন্স)।",
                 "বায়ার বনাম সেলার শক্তি: $buyerPct% বায়ার / $sellerPct% সেলার (শেষ ক্যান্ডেলগুলোতে বেশি গুরুত্ব দেওয়া হয়েছে)।",
                 "ক্যান্ডেল স্ট্রাকচার: $candlePattern।",
                 "প্রাইস জোন ও অ্যাক্টিভিটি: চার্টের নিচ থেকে প্রায় $zonePercentFromBottom% উচ্চতায় সবচেয়ে বেশি ক্যান্ডেল অ্যাক্টিভিটি (সাপোর্ট/রেজিস্ট্যান্স জোন) দেখা যাচ্ছে।"
             )
         } else {
             listOf(
+                "AI Trade Signal: $tradeSignal ($signalConfidencePercent% confidence).",
                 "Buyer vs Seller Momentum: $buyerPct% Buyers / $sellerPct% Sellers weighted toward recent candles.",
                 "Observed Structure: $candlePattern.",
                 "Key Price Cluster: Highest candle density sits around $zonePercentFromBottom% height (potential S/R zone)."
@@ -219,9 +235,9 @@ object LocalChartVisionEngine {
         }
 
         val riskNote = if (language == AiLanguage.BENGALI) {
-            "সতর্কতা: এটি স্ক্রিনের ক্যান্ডেল প্যাটার্ন ভিত্তিক প্রযুক্তিগত বিশ্লেষণ। ট্রেডিংয়ে সবসময় ঝুঁকি থাকে—সিদ্ধান্ত আপনার।"
+            "সতর্কতা: এটি স্ক্রিনের ক্যান্ডেল প্যাটার্ন ভিত্তিক প্রযুক্তিগত বিশ্লেষণ ও পেপার ট্রেড সিগন্যাল। রিয়েল ট্রেডিংয়ে সবসময় ঝুঁকি থাকে—চূড়ান্ত সিদ্ধান্ত আপনার।"
         } else {
-            "Risk Note: Based on visible candle momentum only. Trading always carries risk — trade responsibly."
+            "Risk Note: Based on visible candle momentum only (paper signal). Real trading always carries risk."
         }
 
         ChartAnalysisResult(
@@ -229,6 +245,8 @@ object LocalChartVisionEngine {
             trendDirection = trendDirection,
             buyerStrengthPercent = buyerPct,
             sellerStrengthPercent = sellerPct,
+            tradeSignal = tradeSignal,
+            signalConfidencePercent = signalConfidencePercent,
             candlePattern = candlePattern,
             spokenSummary = spokenSummary,
             keyPoints = keyPoints,
@@ -270,6 +288,8 @@ object LocalChartVisionEngine {
         language: AiLanguage,
         subject: String,
         trendDirection: String,
+        tradeSignal: String,
+        signalConfidencePercent: Int,
         buyerPct: Int,
         sellerPct: Int,
         yDelta: Double,
@@ -279,35 +299,35 @@ object LocalChartVisionEngine {
         return if (language == AiLanguage.BENGALI) {
             when (trendDirection) {
                 "BULLISH" -> buildString {
-                    append("$subject স্ক্যান করে দেখা যাচ্ছে মার্কেট বর্তমানে উর্ধ্বমুখী বা বুলিশ অবস্থায় আছে। ")
+                    append("$subject স্ক্যান করে $tradeSignal (বাই) সিগন্যাল এবং $signalConfidencePercent% কনফিডেন্স পাওয়া গেছে। ")
                     if (recentGreenStreak >= 2) {
                         append("শেষ দিকের ক্যান্ডেলগুলো পরপর সবুজ রয়েছে এবং ")
                     }
                     append("বায়ারদের শক্তি প্রায় $buyerPct শতাংশ ও সেলারদের চাপ $sellerPct শতাংশ।")
                     if (yDelta > 0.04) {
-                        append(" প্রাইস আগের তুলনায় উপরের দিকে মুভ করছে।")
+                        append(" প্রাইস উপরের দিকে মুভ করছে।")
                     }
                 }
                 "BEARISH" -> buildString {
-                    append("$subject স্ক্যান করে দেখা যাচ্ছে মার্কেট বর্তমানে নিম্নমুখী বা বেয়ারিশ চাপে আছে। ")
+                    append("$subject স্ক্যান করে $tradeSignal (সেল) সিগন্যাল এবং $signalConfidencePercent% কনফিডেন্স পাওয়া গেছে। ")
                     if (recentRedStreak >= 2) {
                         append("সাম্প্রতিক ক্যান্ডেলগুলো লাল রঙের এবং ")
                     }
                     append("সেলারদের শক্তি প্রায় $sellerPct শতাংশ ও বায়ারদের শক্তি $buyerPct শতাংশ।")
                     if (yDelta < -0.04) {
-                        append(" প্রাইস ধীরে ধীরে নিচের সাপোর্টের দিকে নামছে।")
+                        append(" প্রাইস নিচের সাপোর্টের দিকে নামছে।")
                     }
                 }
-                else -> "$subject স্ক্যানে মার্কেট এখন সাইডওয়েজ বা নিউট্রাল রেঞ্জে রয়েছে। বায়ার $buyerPct শতাংশ এবং সেলার $sellerPct শতাংশ প্রায় সমান শক্তি দেখাচ্ছে—স্পষ্ট ব্রেকআউটের জন্য অপেক্ষা করাই ভালো।"
+                else -> "$subject স্ক্যানে মার্কেট এখন সাইডওয়েজ বা নিউট্রাল রেঞ্জে রয়েছে—সিগন্যাল WAIT ($signalConfidencePercent%)। বায়ার $buyerPct% এবং সেলার $sellerPct% প্রায় সমান শক্তি দেখাচ্ছে।"
             }
         } else {
             when (trendDirection) {
                 "BULLISH" ->
-                    "$subject shows bullish upward momentum right now, with buyers holding about $buyerPct% strength versus $sellerPct% sellers. Recent candles favor upward movement."
+                    "$subject shows a $tradeSignal signal ($signalConfidencePercent% confidence) with buyers holding $buyerPct% strength versus $sellerPct% sellers."
                 "BEARISH" ->
-                    "$subject is currently under bearish pressure, with sellers at about $sellerPct% strength versus $buyerPct% buyers. Watch lower support levels carefully."
+                    "$subject shows a $tradeSignal signal ($signalConfidencePercent% confidence) with sellers holding $sellerPct% strength versus $buyerPct% buyers."
                 else ->
-                    "$subject is moving in a sideways range with balanced buyer ($buyerPct%) and seller ($sellerPct%) pressure. Waiting for a clean breakout is safest."
+                    "$subject is moving sideways with balanced buyer ($buyerPct%) and seller ($sellerPct%) pressure — signal is WAIT ($signalConfidencePercent%)."
             }
         }
     }
@@ -332,6 +352,8 @@ object LocalChartVisionEngine {
                 trendDirection = "GENERAL_SCREEN",
                 buyerStrengthPercent = buyerProxy,
                 sellerStrengthPercent = sellerProxy,
+                tradeSignal = "WAIT",
+                signalConfidencePercent = 0,
                 candlePattern = "$themeLabel • $densityLabel",
                 spokenSummary = "আপনার স্ক্রিনটি স্ক্যান করা হয়েছে। এখানে ট্রেডিং ক্যান্ডেলস্টিক চার্ট দেখা যাচ্ছে না, বরং একটি $themeLabel এবং $densityLabel দৃশ্যমান। আপনি কোনো চার্ট বা স্ক্রিনশট খুলে আবার স্ক্যান করতে পারেন।",
                 keyPoints = listOf(
@@ -349,6 +371,8 @@ object LocalChartVisionEngine {
                 trendDirection = "GENERAL_SCREEN",
                 buyerStrengthPercent = buyerProxy,
                 sellerStrengthPercent = sellerProxy,
+                tradeSignal = "WAIT",
+                signalConfidencePercent = 0,
                 candlePattern = "$themeLabel • $densityLabel",
                 spokenSummary = "Screen scan complete. No candlestick chart was detected on this screen; it appears to be a $themeLabel with $densityLabel. Open any market chart and tap scan again for buyer/seller momentum.",
                 keyPoints = listOf(

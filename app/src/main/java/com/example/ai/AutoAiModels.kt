@@ -12,10 +12,22 @@ data class ChartAnalysisResult(
     val trendDirection: String,
     val buyerStrengthPercent: Int,
     val sellerStrengthPercent: Int,
+    val tradeSignal: String = "WAIT",
+    val signalConfidencePercent: Int = 50,
     val candlePattern: String,
     val spokenSummary: String,
     val keyPoints: List<String>,
     val riskNote: String,
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+data class PaperTradeOrder(
+    val id: String,
+    val pair: String,
+    val side: String,
+    val amountUsd: Double,
+    val confidencePercent: Int,
+    val source: String,
     val timestampMillis: Long = System.currentTimeMillis()
 )
 

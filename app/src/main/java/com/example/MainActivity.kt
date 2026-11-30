@@ -117,6 +117,9 @@ fun AutoAiApp(
     val webPairingCode by viewModel.webPairingCode.collectAsStateWithLifecycle()
     val webConnectionState by viewModel.webConnectionState.collectAsStateWithLifecycle()
     val lastRemoteCommand by viewModel.lastRemoteCommand.collectAsStateWithLifecycle()
+    val autoExecutePaperTrades by viewModel.autoExecutePaperTrades.collectAsStateWithLifecycle()
+    val paperBalanceUsd by viewModel.paperBalanceUsd.collectAsStateWithLifecycle()
+    val paperOrders by viewModel.paperOrders.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
 
     var permissionRefreshKey by remember { mutableIntStateOf(0) }
@@ -422,8 +425,14 @@ fun AutoAiApp(
                     language = language,
                     analysisState = analysisState,
                     pickedBitmap = pickedBitmap,
+                    autoExecutePaperTrades = autoExecutePaperTrades,
+                    paperBalanceUsd = paperBalanceUsd,
+                    paperOrders = paperOrders,
                     onAnalyzeBitmap = viewModel::analyzeBitmap,
                     onSetPickedBitmap = viewModel::setPickedBitmap,
+                    onToggleAutoExecutePaperTrades = viewModel::toggleAutoExecutePaperTrades,
+                    onExecutePaperTrade = viewModel::executeManualPaperTrade,
+                    onResetPaperAccount = viewModel::resetPaperAccount,
                     onSpeakText = viewModel::speak,
                     onNavigateBack = { navController.popBackStack(ROUTE_HOME, inclusive = false) }
                 )

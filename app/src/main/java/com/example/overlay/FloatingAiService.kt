@@ -38,6 +38,7 @@ import com.example.ai.AnalysisUiState
 import com.example.ai.AutoAiRepository
 import com.example.ai.ChartAnalysisResult
 import com.example.ai.ChatMessage
+import com.example.ai.PaperTradeOrder
 import com.example.remote.WebRemoteBridge
 import com.example.voice.AudioRecorder
 import com.example.voice.VoiceEngine
@@ -450,19 +451,32 @@ class FloatingAiService : Service() {
                 delay(180)
                 removeScanLaserOverlay()
 
-                ServiceStateBus.setAnalysisState(AnalysisUiState.Success(result, bitmap))
+                val executedOrder = ServiceStateBus.recordAnalysisAndAutoTrade(
+                    result = result,
+                    bitmap = bitmap,
+                    source = "ORB_SCAN"
+                )
+                val orderNote = if (executedOrder != null) {
+                    if (lang == AiLanguage.BENGALI) {
+                        " • অটো পেপার ${executedOrder.side} ($100) সম্পন্ন!"
+                    } else {
+                        " • Auto Paper ${executedOrder.side} ($100) executed!"
+                    }
+                } else {
+                    ""
+                }
                 ServiceStateBus.appendMessage(
                     ChatMessage(
                         id = UUID.randomUUID().toString(),
                         isUser = false,
-                        text = "${result.subjectName}: ${result.spokenSummary}",
+                        text = "${result.subjectName} [${result.tradeSignal} ${result.signalConfidencePercent}%]: ${result.spokenSummary}$orderNote",
                         hasAttachment = true
                     )
                 )
 
                 orbView?.setMode(FloatingOrbView.OrbMode.SPEAKING)
-                showFloatingResultCard(result)
-                voiceEngine.speak("${result.spokenSummary} ${result.riskNote}", lang)
+                showFloatingResultCard(result, executedOrder)
+                voiceEngine.speak("${result.spokenSummary}$orderNote ${result.riskNote}", lang)
                 delay(3500)
                 if (ServiceStateBus.isAiActive.value) {
                     orbView?.setMode(FloatingOrbView.OrbMode.ON)
@@ -656,9 +670,18 @@ class FloatingAiService : Service() {
         scanOverlayView = null
     }
 
-    private fun showFloatingResultCard(result: ChartAnalysisResult) {
+    private fun showFloatingResultCard(
+        result: ChartAnalysisResult,
+        executedOrder: PaperTradeOrder? = null
+    ) {
         removeResultCard()
+        val lang = ServiceStateBus.language.value
         val density = resources.displayMetrics.density
+        val signalColorHex = when (result.tradeSignal) {
+            "BUY" -> "#00E676"
+            "SELL" -> "#FF5252"
+            else -> "#00E5FF"
+        }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -670,7 +693,7 @@ class FloatingAiService : Service() {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#F008141B"))
                 cornerRadius = 20 * density
-                setStroke((1.5f * density).toInt(), Color.parseColor("#00E676"))
+                setStroke((1.5f * density).toInt(), Color.parseColor(signalColorHex))
             }
         }
 
@@ -681,11 +704,19 @@ class FloatingAiService : Service() {
         }
         card.addView(header)
 
+        val signalPill = TextView(this).apply {
+            text = "${result.tradeSignal} SIGNAL • ${result.signalConfidencePercent}%"
+            setTextColor(Color.parseColor(signalColorHex))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, (4 * density).toInt(), 0, (2 * density).toInt())
+        }
+        card.addView(signalPill)
+
         val meterLabel = TextView(this).apply {
             text = "Buyers ${result.buyerStrengthPercent}%  |  Sellers ${result.sellerStrengthPercent}%"
             setTextColor(Color.parseColor("#B2DFDB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
+            setPadding(0, (2 * density).toInt(), 0, (4 * density).toInt())
         }
         card.addView(meterLabel)
 
@@ -703,17 +734,101 @@ class FloatingAiService : Service() {
         }
         card.addView(summary)
 
+        val orderStatusView = TextView(this).apply {
+            setTextColor(Color.parseColor("#00E676"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            if (executedOrder != null) {
+                text = if (lang == AiLanguage.BENGALI) {
+                    "অটো পেপার ${executedOrder.side} ($100) সম্পন্ন • ব্যালেন্স $${"%.0f".format(ServiceStateBus.paperBalanceUsd.value)}"
+                } else {
+                    "Auto Paper ${executedOrder.side} ($100) executed • Bal $${"%.0f".format(ServiceStateBus.paperBalanceUsd.value)}"
+                }
+                visibility = View.VISIBLE
+            } else {
+                visibility = View.GONE
+            }
+        }
+        card.addView(orderStatusView)
+
         if (result.riskNote.isNotBlank()) {
             val risk = TextView(this).apply {
                 text = result.riskNote
                 setTextColor(Color.parseColor("#FFD54F"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setPadding(0, (4 * density).toInt(), 0, 0)
             }
             card.addView(risk)
         }
 
+        val tradeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, (8 * density).toInt(), 0, 0)
+        }
+
+        fun createTradeBtn(label: String, side: String, bgHex: String): Button {
+            return Button(this).apply {
+                text = label
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(bgHex))
+                    cornerRadius = 10 * density
+                }
+                setOnClickListener {
+                    val order = ServiceStateBus.executePaperTrade(
+                        pair = result.subjectName,
+                        side = side,
+                        confidencePercent = result.signalConfidencePercent,
+                        source = "ORB_MANUAL"
+                    )
+                    if (order != null) {
+                        val confirmMsg = if (lang == AiLanguage.BENGALI) {
+                            "${result.subjectName} পেপার $side ($100) অর্ডার সম্পন্ন"
+                        } else {
+                            "Paper $side ($100) executed on ${result.subjectName}"
+                        }
+                        orderStatusView.text = "$confirmMsg • Bal $${"%.0f".format(ServiceStateBus.paperBalanceUsd.value)}"
+                        orderStatusView.visibility = View.VISIBLE
+                        voiceEngine.speak(confirmMsg, lang)
+                        WebRemoteBridge.publishStatusNow(notice = confirmMsg)
+                    } else {
+                        orderStatusView.text = if (lang == AiLanguage.BENGALI) {
+                            "ভার্চুয়াল ব্যালেন্স শেষ! অ্যাপ থেকে রিসেট করুন।"
+                        } else {
+                            "Insufficient paper balance. Reset in app."
+                        }
+                        orderStatusView.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+
+        val buyBtn = createTradeBtn(
+            label = if (lang == AiLanguage.BENGALI) "BUY ($100)" else "BUY $100",
+            side = "BUY",
+            bgHex = "#00C853"
+        )
+        val sellBtn = createTradeBtn(
+            label = if (lang == AiLanguage.BENGALI) "SELL ($100)" else "SELL $100",
+            side = "SELL",
+            bgHex = "#D50000"
+        )
+
+        tradeRow.addView(
+            buyBtn,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (6 * density).toInt()
+            }
+        )
+        tradeRow.addView(
+            sellBtn,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        card.addView(tradeRow)
+
         val closeBtn = Button(this).apply {
-            text = "Close"
+            text = if (lang == AiLanguage.BENGALI) "বন্ধ করুন" else "Close"
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {

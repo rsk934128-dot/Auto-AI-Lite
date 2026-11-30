@@ -631,6 +631,110 @@ input[type="text"]:focus {
   color: var(--amber);
 }
 
+.analysis-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.analysis-top-row .analysis-subject {
+  margin-bottom: 0;
+}
+
+.trade-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.btn-buy {
+  background: linear-gradient(135deg, #00c853, #00e676);
+  color: #03150b;
+}
+
+.btn-sell {
+  background: linear-gradient(135deg, #d50000, #ff5252);
+  color: #ffffff;
+}
+
+.paper-balance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+}
+
+.paper-balance-val {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--emerald);
+  margin-top: 2px;
+}
+
+.paper-btn-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+}
+
+.order-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.order-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.order-pair {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.order-sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.order-amt {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
 .hidden {
   display: none !important;
 }

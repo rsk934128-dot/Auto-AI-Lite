@@ -30,8 +30,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingFlat
 import androidx.compose.material.icons.rounded.TrendingUp
@@ -42,6 +45,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,9 +70,13 @@ import com.example.R
 import com.example.ai.AiLanguage
 import com.example.ai.AnalysisUiState
 import com.example.ai.ChartAnalysisResult
+import com.example.ai.PaperTradeOrder
 import com.example.ui.components.DemoMarketPair
 import com.example.ui.components.LiveChartSimulator
 import com.example.ui.components.renderDemoChartBitmap
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.EmeraldGlow
@@ -87,8 +96,14 @@ fun AnalyzerScreen(
     language: AiLanguage,
     analysisState: AnalysisUiState,
     pickedBitmap: Bitmap?,
+    autoExecutePaperTrades: Boolean,
+    paperBalanceUsd: Double,
+    paperOrders: List<PaperTradeOrder>,
     onAnalyzeBitmap: (Bitmap, String) -> Unit,
     onSetPickedBitmap: (Bitmap?) -> Unit,
+    onToggleAutoExecutePaperTrades: (Boolean) -> Unit,
+    onExecutePaperTrade: (String, String, Int) -> Unit,
+    onResetPaperAccount: () -> Unit,
     onSpeakText: (String) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -153,6 +168,16 @@ fun AnalyzerScreen(
                 fontFamily = NotoSansBengaliFontFamily,
                 fontSize = 12.sp,
                 color = TextSecondary
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            PaperTradeControlCard(
+                language = language,
+                autoExecutePaperTrades = autoExecutePaperTrades,
+                paperBalanceUsd = paperBalanceUsd,
+                onToggleAutoExecute = onToggleAutoExecutePaperTrades,
+                onResetAccount = onResetPaperAccount
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -390,11 +415,27 @@ fun AnalyzerScreen(
                         result = analysisState.result,
                         previewBitmap = analysisState.previewBitmap,
                         language = language,
+                        paperBalanceUsd = paperBalanceUsd,
+                        onExecutePaperTrade = { side ->
+                            onExecutePaperTrade(
+                                analysisState.result.subjectName,
+                                side,
+                                analysisState.result.signalConfidencePercent
+                            )
+                        },
                         onSpeak = {
                             onSpeakText("${analysisState.result.spokenSummary} ${analysisState.result.riskNote}")
                         }
                     )
                 }
+            }
+
+            if (paperOrders.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                PaperOrdersHistoryCard(
+                    language = language,
+                    orders = paperOrders
+                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -437,6 +478,8 @@ private fun AnalysisResultCard(
     result: ChartAnalysisResult,
     previewBitmap: Bitmap?,
     language: AiLanguage,
+    paperBalanceUsd: Double,
+    onExecutePaperTrade: (String) -> Unit,
     onSpeak: () -> Unit
 ) {
     val trendColor = when (result.trendDirection) {
@@ -565,6 +608,94 @@ private fun AnalysisResultCard(
             )
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val signalColor = when (result.tradeSignal) {
+            "BUY" -> EmeraldGlow
+            "SELL" -> NeonCrimson
+            else -> CyberCyan
+        }
+        val signalLabel = when (result.tradeSignal) {
+            "BUY" -> if (language == AiLanguage.BENGALI) "সিগন্যাল: BUY (কিনুন)" else "SIGNAL: BUY"
+            "SELL" -> if (language == AiLanguage.BENGALI) "সিগন্যাল: SELL (বিক্রি)" else "SIGNAL: SELL"
+            else -> if (language == AiLanguage.BENGALI) "সিগন্যাল: WAIT (অপেক্ষা)" else "SIGNAL: WAIT"
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(signalColor.copy(alpha = 0.14f))
+                .border(1.dp, signalColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = signalLabel,
+                fontFamily = NotoSansBengaliFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = signalColor
+            )
+            Text(
+                text = "${result.signalConfidencePercent}% CONF",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = signalColor
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = { onExecutePaperTrade("BUY") },
+                enabled = paperBalanceUsd >= 100.0,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF00C853),
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .testTag("paper_buy_button")
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = if (language == AiLanguage.BENGALI) "পেপার BUY ($100)" else "Paper BUY $100",
+                    fontFamily = NotoSansBengaliFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+
+            Button(
+                onClick = { onExecutePaperTrade("SELL") },
+                enabled = paperBalanceUsd >= 100.0,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFD50000),
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .testTag("paper_sell_button")
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = if (language == AiLanguage.BENGALI) "পেপার SELL ($100)" else "Paper SELL $100",
+                    fontFamily = NotoSansBengaliFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
@@ -663,6 +794,212 @@ private fun EmptyAnalyzerHint(language: AiLanguage) {
             fontSize = 13.sp,
             color = TextSecondary
         )
+    }
+}
+
+@Composable
+private fun PaperTradeControlCard(
+    language: AiLanguage,
+    autoExecutePaperTrades: Boolean,
+    paperBalanceUsd: Double,
+    onToggleAutoExecute: (Boolean) -> Unit,
+    onResetAccount: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .testTag("paper_trade_control_card")
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ObsidianCard)
+            .border(1.dp, CyberCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = EmeraldGlow,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Text(
+                        text = if (language == AiLanguage.BENGALI) "ভার্চুয়াল পেপার অ্যাকাউন্ট" else "Virtual Paper Account",
+                        fontFamily = NotoSansBengaliFontFamily,
+                        fontSize = 12.sp,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = "$${"%,.2f".format(Locale.US, paperBalanceUsd)}",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        color = EmeraldGlow
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = onResetAccount,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .testTag("reset_paper_balance_button")
+                    .height(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = if (language == AiLanguage.BENGALI) "রিসেট ব্যালেন্স" else "Reset balance",
+                    tint = CyberCyan,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = if (language == AiLanguage.BENGALI) "রিসেট" else "Reset",
+                    fontFamily = NotoSansBengaliFontFamily,
+                    fontSize = 12.sp,
+                    color = CyberCyan
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(ObsidianVoid.copy(alpha = 0.65f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoMode,
+                    contentDescription = null,
+                    tint = if (autoExecutePaperTrades) EmeraldGlow else TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (language == AiLanguage.BENGALI) {
+                        "স্ক্রিন স্ক্যান করে অটো পেপার BUY/SELL ($100)"
+                    } else {
+                        "Auto Paper BUY/SELL ($100) on Scan"
+                    },
+                    fontFamily = NotoSansBengaliFontFamily,
+                    fontSize = 12.sp,
+                    color = TextPrimary
+                )
+            }
+
+            Switch(
+                checked = autoExecutePaperTrades,
+                onCheckedChange = onToggleAutoExecute,
+                modifier = Modifier.testTag("auto_paper_trade_switch"),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ObsidianVoid,
+                    checkedTrackColor = EmeraldGlow
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaperOrdersHistoryCard(
+    language: AiLanguage,
+    orders: List<PaperTradeOrder>
+) {
+    val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+
+    Column(
+        modifier = Modifier
+            .testTag("paper_orders_history_card")
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(ObsidianCard)
+            .border(1.dp, OutlineSubtle, RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Text(
+            text = if (language == AiLanguage.BENGALI) {
+                "সাম্প্রতিক পেপার বাই/সেল অর্ডার (${orders.size})"
+            } else {
+                "Recent Paper Buy/Sell Orders (${orders.size})"
+            },
+            fontFamily = NotoSansBengaliFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            color = TextPrimary
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        orders.take(8).forEach { order ->
+            val isBuy = order.side == "BUY"
+            val sideColor = if (isBuy) EmeraldGlow else NeonCrimson
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(ObsidianVoid.copy(alpha = 0.6f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = order.side,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = sideColor,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(sideColor.copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    Column {
+                        Text(
+                            text = order.pair,
+                            fontFamily = SpaceGroteskFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "${order.source} • ${order.confidencePercent}% • ${timeFormatter.format(Date(order.timestampMillis))}",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 10.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+
+                Text(
+                    text = "$${"%.0f".format(Locale.US, order.amountUsd)}",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = TextPrimary
+                )
+            }
+        }
     }
 }
 

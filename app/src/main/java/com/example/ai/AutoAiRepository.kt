@@ -42,6 +42,13 @@ class AutoAiRepository {
             "sellerStrengthPercent" to Schema.integer(
                 description = "Estimated seller/downward momentum percentage from 0 to 100 based on visible candles or chart"
             ),
+            "tradeSignal" to Schema.enumeration(
+                values = listOf("BUY", "SELL", "WAIT"),
+                description = "Educational directional bias derived from chart momentum (BUY, SELL, or WAIT)"
+            ),
+            "signalConfidencePercent" to Schema.integer(
+                description = "Confidence percentage from 0 to 100 for the derived BUY/SELL/WAIT bias"
+            ),
             "candlePattern" to Schema.string(
                 description = "Short description of observed candlestick sequence or visual pattern"
             ),
@@ -163,12 +170,27 @@ class AutoAiRepository {
 
             val buyer = json.optInt("buyerStrengthPercent", 50).coerceIn(0, 100)
             val seller = json.optInt("sellerStrengthPercent", 100 - buyer).coerceIn(0, 100)
+            val trend = json.optString("trendDirection", "NEUTRAL")
+            val derivedSignal = when (trend) {
+                "BULLISH" -> if (buyer >= 55) "BUY" else "WAIT"
+                "BEARISH" -> if (seller >= 55) "SELL" else "WAIT"
+                else -> "WAIT"
+            }
+            val tradeSignal = json.optString("tradeSignal", derivedSignal)
+                .uppercase()
+                .takeIf { it in setOf("BUY", "SELL", "WAIT") } ?: derivedSignal
+            val confidence = json.optInt(
+                "signalConfidencePercent",
+                if (tradeSignal == "BUY") buyer else if (tradeSignal == "SELL") seller else 50
+            ).coerceIn(0, 100)
 
             return ChartAnalysisResult(
                 subjectName = json.optString("subjectName", "Screen Analysis"),
-                trendDirection = json.optString("trendDirection", "NEUTRAL"),
+                trendDirection = trend,
                 buyerStrengthPercent = buyer,
                 sellerStrengthPercent = seller,
+                tradeSignal = tradeSignal,
+                signalConfidencePercent = confidence,
                 candlePattern = json.optString("candlePattern", ""),
                 spokenSummary = json.optString("spokenSummary", ""),
                 keyPoints = points,
